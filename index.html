@@ -1,0 +1,87 @@
+<!-- ... existing code ... -->
+  const DEFAULT_VERSIONS = [
+    {
+      id: 'v1.1',
+      version: 'V1.1',
+      date: '2026-12-20',
+      title: '纯净空数据版 · 随手记管理 · 纯图运动 · 双下拉时间',
+      items: [
+        '移除所有预置模拟/演示数据，保持纯净空状态，仅保留真实版本日志',
+        '随手记新增：一键切换「未聊 ↔ 已聊」自动排序、编辑正文与标签、内联二次确认删除',
+        '运动打卡清空默认值并取消必填，支持只传手表截图保存，周报明确以截图实拍为准',
+        '全部时间选择改为「时 : 分」双下拉框（每5分钟一档），告别圆形仪表盘',
+        '新增「一键复制备份码 / 粘贴备份码恢复」，解决 QQ 浏览器拦截本地下载问题'
+      ]
+    },
+    {
+      id: 'v1.0',
+      version: 'V1.0',
+      date: '2026-12-19',
+      title: '利雅得自用版 · 极简分屏首版上线',
+      items: [
+        '适配华为 Mate 60 Pro（鸿蒙 4.0）安全区域与 100dvh 视口',
+        '上半屏核心看板 + 下半屏 3 张卡片弹窗打卡交互',
+        'IndexedDB 本地大仓库 + Canvas 图片自动压缩（6个月自动清理）',
+        '早起净体重与睡眠时长联动、近 7 天补卡矩阵、漏卡智能提醒',
+        '三层逻辑周报导出（一页极简 / 深度分析 / 原始数据）'
+      ]
+    }
+  ];
+<!-- ... existing code ... -->
+  async function seedIfEmpty() {
+    const inited = await getMeta('initialized_v11_clean');
+    if (inited) return;
+    const today = formatDateKey(new Date());
+    // 纯净空数据版：仅预置真实版本迭代日志，不写入任何模拟打卡、随手记或反馈
+    for (const v of DEFAULT_VERSIONS) await dbPut('versions', v);
+    await dbPut('meta', { key: 'initialized_v11_clean', value: true });
+    await dbPut('meta', { key: 'lastCleanup', value: `${today}（暂无超期图片）` });
+  }
+<!-- ... existing code ... -->
+  function findFirstMissed() {
+    // 只有用户实际开始打卡后才触发漏卡提醒，空状态下不误报
+    const hasAnyRealData = Object.keys(state.logs).some(k => {
+      const l = state.logs[k];
+      return l && (l.weight != null || isMealDone(l.meals?.breakfast) || isMealDone(l.meals?.lunch) || isMealDone(l.meals?.dinner) || isWorkoutDone(l.workout));
+    });
+    if (!hasAnyRealData) return null;
+
+    const today = formatDateKey(new Date());
+    for (let i = 1; i <= 6; i++) {
+      const dk = addDays(today, -i);
+      const l = state.logs[dk];
+      const dt = parseDateKey(dk);
+      const ds = i === 1 ? `昨天(${dt.getMonth()+1}月${dt.getDate()}日)` : `${dt.getMonth()+1}月${dt.getDate()}日`;
+      if (!l || l.weight == null) return { date: dk, text: `${ds}早起体重/睡眠未打卡` };
+      if (!isMealDone(l.meals?.breakfast)) return { date: dk, text: `${ds}早餐未打卡` };
+      if (!isMealDone(l.meals?.lunch)) return { date: dk, text: `${ds}午餐未打卡` };
+      if (!isMealDone(l.meals?.dinner)) return { date: dk, text: `${ds}晚餐未打卡` };
+      if (!isWorkoutDone(l.workout)) return { date: dk, text: `${ds}运动未打卡` };
+    }
+    return null;
+  }
+<!-- ... existing code ... -->
+    const missed = findFirstMissed();
+    const mbar = document.getElementById('missedBar');
+    if (streak === 0) {
+      mbar.classList.remove('hidden');
+      mbar.dataset.date = '';
+      mbar.style.background = 'var(--primary-light)';
+      mbar.style.borderColor = 'rgba(21,128,93,0.22)';
+      document.getElementById('missedBarText').style.color = 'var(--primary-dark)';
+      document.getElementById('missedBarText').textContent = '🌱 明天开启第一天打卡，加油！';
+      mbar.querySelector('.missed-bar-cta').style.display = 'none';
+    } else if (missed) {
+      mbar.classList.remove('hidden');
+      mbar.dataset.date = missed.date;
+      mbar.style.background = '';
+      mbar.style.borderColor = '';
+      document.getElementById('missedBarText').style.color = '';
+      document.getElementById('missedBarText').textContent = `提示：${missed.text}，点击补卡（近7天）`;
+      mbar.querySelector('.missed-bar-cta').style.display = '';
+    } else {
+      mbar.classList.add('hidden');
+    }
+<!-- ... existing code ... -->
+          `).join('') : `<div style="text-align:center;color:var(--text-sub);padding:18px;font-size:12.5px;">还没有随手记，点击下方记下想和老婆聊的事或此刻心情</div>`}
+<!-- ... existing code ... -->
